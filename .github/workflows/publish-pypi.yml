@@ -1,0 +1,94 @@
+name: Publish to PyPI
+
+# Uploads the Python package from the release bundle to https://pypi.org/project/labeless
+# There are no tokens, PyPI trusts this workflow (Trusted Publishing), it's configured at
+# https://pypi.org/manage/project/labeless/settings/publishing/
+# Don't rename this file or the `pypi` environment without updating these settings.
+
+on:
+  # the release must contain labeless_release_full_<version>.zip at the moment of publishing
+  release:
+    types: [published]
+  # manual run for an already published release
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, e.g. v_1_1_8_0"
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  prepare:
+    name: Get package from the release bundle
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+    - name: Download and check the package
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      run: |
+        set -euo pipefail
+        if ! [[ "$TAG" =~ ^v_[0-9]+(_[0-9]+){3}$ ]]; then
+          echo "::error::Unexpected tag '$TAG', it should look like v_1_1_8_0"
+          exit 1
+        fi
+        VERSION="${TAG#v_}"
+        VERSION="${VERSION//_/.}"
+
+        if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" != "false" ]; then
+          echo "::error::Release $TAG is not published yet"
+          exit 1
+        fi
+
+        BUNDLE="labeless_release_full_$VERSION"
+        gh release download "$TAG" --pattern "$BUNDLE.zip"
+        mkdir dist
+        unzip -j "$BUNDLE.zip" "$BUNDLE/deploy/labeless-$VERSION-*.whl" -d dist
+
+        WHEELS=(dist/*.whl)
+        if [ "${#WHEELS[@]}" -ne 1 ]; then
+          echo "::error::Exactly one labeless wheel is expected, got: ${WHEELS[*]}"
+          exit 1
+        fi
+        unzip -p "${WHEELS[0]}" '*.dist-info/METADATA' > METADATA
+        grep -qx "Name: labeless" METADATA
+        grep -qx "Version: $VERSION" METADATA
+        sha256sum "${WHEELS[0]}"
+
+    - name: Check that PyPI can render the package description
+      run: pipx run twine check --strict dist/*.whl
+
+    - name: Pass the package to the publish job
+      uses: actions/upload-artifact@v7
+      with:
+        name: pypi-package
+        path: dist/*.whl
+        if-no-files-found: error
+
+  # a separate job, so nothing but the upload itself can get a PyPI access
+  publish:
+    name: Upload to PyPI
+    needs: prepare
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/labeless/
+    permissions:
+      id-token: write
+
+    steps:
+    - name: Get the package
+      uses: actions/download-artifact@v8
+      with:
+        name: pypi-package
+        path: dist/
+
+    - name: Upload
+      uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
