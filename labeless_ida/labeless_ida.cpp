@@ -962,8 +962,8 @@ void Labeless::onAutoanalysisFinished()
 
 	//char disasm[MAXSTR] = {};
 
-	const QRegularExpression reOpnd("\\s*(dword|near|far)\\s+ptr\\s+([\\w]+)\\+([a-f0-9]+)h?\\s*", QRegularExpression::CaseInsensitiveOption);
-	const QRegularExpression reShortOpnd("\\s*\\$\\+([a-f0-9]+)h?\\s*", QRegularExpression::CaseInsensitiveOption);
+	const QRegularExpression reOpnd("^\\s*(dword|near|far)\\s+ptr\\s+([\\w]+)\\+([a-f0-9]+)h?\\s*$", QRegularExpression::CaseInsensitiveOption);
+	const QRegularExpression reShortOpnd("^\\s*\\$\\+([a-f0-9]+)h?\\s*$", QRegularExpression::CaseInsensitiveOption);
 	foreach(ReadMemoryRegions::t_memory m, dump.readMemRegions->data)
 	{
 		for (unsigned i = 0; i < m.size; ++i)
@@ -989,7 +989,7 @@ void Labeless::onAutoanalysisFinished()
 				continue;
 
 			const QString sDisasm = QString::fromLatin1(qoperand.c_str());
-			const QRegularExpressionMatch matchOpnd = reOpnd.match("^"+ sDisasm + "$");
+			const QRegularExpressionMatch matchOpnd = reOpnd.match(sDisasm);
 			if (matchOpnd.hasMatch())
 			{
 				const QString name = matchOpnd.captured(2);
@@ -1002,7 +1002,7 @@ void Labeless::onAutoanalysisFinished()
 			}
 			else
 			{
-				const QRegularExpressionMatch matchShort = reShortOpnd.match("^" + sDisasm + "$");
+				const QRegularExpressionMatch matchShort = reShortOpnd.match(sDisasm);
 				if (matchShort.hasMatch())
 				{
 					msg("%s: found TODO for fix 2 at: 0x%08" LL_FMT_EA_T ", opnd: %s\n", __FUNCTION__, ea, qoperand.c_str());

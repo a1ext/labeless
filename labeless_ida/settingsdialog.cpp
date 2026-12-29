@@ -259,7 +259,7 @@ bool SettingsDialog::validate() const
 	static const QRegularExpression kRxIpAddress("^(([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])\\.){3}([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])$");
 
 	const QString hostOrIP = m_UI->cbOllyIP->currentText();
-	if (!kRxIpAddress.match(hostOrIP).hasMatch() || !kRxHostname.match(hostOrIP).hasMatch())
+	if (!kRxIpAddress.match(hostOrIP).hasMatch() && !kRxHostname.match(hostOrIP).hasMatch())
 	{
 		info("%s", tr("Invalid debugger's hostname/IP address entered").toStdString().c_str());
 		return false;
