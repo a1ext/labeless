@@ -25,6 +25,8 @@ jobs:
     runs-on: ${{ matrix.os }}
 
     strategy:
+      # let every OS finish, a failure on one of them shouldn't hide the state of others
+      fail-fast: false
       matrix:
         # macos-14 - Apple Silicon ARM64, macOS Sonoma, ARM64 only.
         # macos-13: Supports both ARM64 and x86_64.
@@ -120,7 +122,7 @@ jobs:
         key: linux-qt-patched-6
 
     - name: MacOS Qt Cache
-      if: runner.os == 'Linux'
+      if: runner.os == 'macOS'
       uses: actions/cache@v3
       id: macos_arm64_qt5_cache
       with:
@@ -129,7 +131,7 @@ jobs:
         key: macos-qt-patched-5
         
     - name: MacOS Qt Cache
-      if: runner.os == 'Linux'
+      if: runner.os == 'macOS'
       uses: actions/cache@v3
       id: macos_arm64_qt6_cache
       with:
@@ -330,54 +332,71 @@ jobs:
         make clean
         make -j$(nproc)
     
-    - name: Install v141_xp build tools
+    - name: Install v140 and v141_xp build tools
+      if: runner.os == 'Windows'
       shell: pwsh
       run: |
-        $VSInstallerPath = "C:\Program Files (x86)\Microsoft Visual Studio\Installer\vs_installer.exe"
+        # `--wait` is supported by the bootstrapper only, setup.exe fails with 87 (invalid parameter) on it.
+        # Start-Process doesn't quote arguments, so the path with spaces should be quoted explicitly
+        $VSInstallerPath = "C:\Program Files (x86)\Microsoft Visual Studio\Installer\setup.exe"
         $InstallPath = "C:\Program Files\Microsoft Visual Studio\2022\Enterprise"
-       
-        $process = Start-Process -FilePath "$VSInstallerPath" -ArgumentList 'modify', '--installPath', "$InstallPath", '--quiet', '--norestart', '--nocache', '--wait', `
-          '--add', "Microsoft.VisualStudio.Component.VC.v141.x86.x64", '--add', "Microsoft.VisualStudio.Component.WinXP" -Wait -PassThru -NoNewWindow
-        if ($process.ExitCode -eq 0 -or $process.ExitCode -eq 3010) {
-          Write-Host "Installation successful (Exit Code: $($process.ExitCode))"
-        } else {
+        $InstallerArgs = @(
+          'modify', '--installPath', "`"$InstallPath`"", '--quiet', '--norestart', '--nocache',
+          '--add', 'Microsoft.VisualStudio.Component.VC.140',
+          '--add', 'Microsoft.VisualStudio.Component.VC.v141.x86.x64',
+          '--add', 'Microsoft.VisualStudio.Component.WinXP'
+        )
+        $process = Start-Process -FilePath "$VSInstallerPath" -ArgumentList $InstallerArgs -Wait -PassThru -NoNewWindow
+        if ($process.ExitCode -ne 0 -and $process.ExitCode -ne 3010) {
           Write-Error "Installation failed with Exit Code: $($process.ExitCode)"
           exit 1
         }
-    
+        Write-Host "Installation finished (Exit Code: $($process.ExitCode))"
+
+        # v140 lives outside of the VS 2022 folder
+        $PlatformsDirs = "$InstallPath\MSBuild\Microsoft\VC", "C:\Program Files (x86)\MSBuild\Microsoft.Cpp\v4.0"
+        $toolsets = Get-ChildItem -Path $PlatformsDirs -Recurse -Directory -Filter 'v14*' -ErrorAction SilentlyContinue | Where-Object { $_.Parent.Name -eq 'PlatformToolsets' }
+        $toolsets | ForEach-Object { Write-Host $_.FullName }
+        foreach ($toolset in 'v140', 'v141_xp') {
+          if ($toolsets.Name -notcontains $toolset) {
+            Write-Error "Platform toolset $toolset is missing"
+            exit 1
+          }
+        }
+
     - name: Build OllyDBG 1.10 plugin
       if: matrix.os == 'windows-2022'
       shell: cmd
       run: |        
-        "C:\Program Files (x86)\Microsoft Visual Studio\2019\Enterprise\MSBuild\Current\Bin\MSBuild.exe" ^
+        "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\MSBuild.exe" ^
         labeless.sln /t:labeless_olly:Rebuild /p:Configuration=Release /p:Platform=Win32 /p:PlatformToolset=v141_xp /v:m
 
     - name: Windows, Build OllyDBG FOFF plugin
       if: matrix.os == 'windows-2022'
       shell: cmd
       run: |        
-        "C:\Program Files (x86)\Microsoft Visual Studio\2019\Enterprise\MSBuild\Current\Bin\MSBuild.exe" ^
+        "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\MSBuild.exe" ^
         labeless.sln /t:labeless_olly:Rebuild /p:Configuration=Release_DeFixed /p:Platform=Win32 /p:PlatformToolset=v141_xp /v:m
 
     - name: Windows, Build OllyDBG 2.0 plugin
       if: matrix.os == 'windows-2022'
       shell: cmd
       run: |        
-        "C:\Program Files (x86)\Microsoft Visual Studio\2019\Enterprise\MSBuild\Current\Bin\MSBuild.exe" ^
+        "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\MSBuild.exe" ^
         labeless.sln /t:labeless_olly2:Rebuild /p:Configuration=Release /p:Platform=Win32 /p:PlatformToolset=v141_xp /v:m
 
     - name: Windows, Build x64dbg 32-bit plugin
       if: matrix.os == 'windows-2022'
       shell: cmd
       run: |        
-        "C:\Program Files (x86)\Microsoft Visual Studio\2019\Enterprise\MSBuild\Current\Bin\MSBuild.exe" ^
+        "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\MSBuild.exe" ^
         labeless.sln /t:labeless_x64dbg:Rebuild /p:Configuration=Release /p:Platform=Win32 /p:PlatformToolset=v141_xp /v:m
 
     - name: Windows, Build x64dbg 64-bit plugin
       if: matrix.os == 'windows-2022'
       shell: cmd
       run: |        
-        "C:\Program Files (x86)\Microsoft Visual Studio\2019\Enterprise\MSBuild\Current\Bin\MSBuild.exe" ^
+        "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\MSBuild.exe" ^
         labeless.sln /t:labeless_x64dbg:Rebuild /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v141_xp /v:m
 
     - name: Set Up Windows Dependencies
@@ -396,13 +415,14 @@ jobs:
         curl -L "https://go.microsoft.com/fwlink/p/?LinkId=323507" -o .\sdksetup.exe
         Start-Process -Wait sdksetup.exe -ArgumentList "/q", "/norestart", "/features", "OptionId.WindowsDesktopSoftwareDevelopmentKit", "OptionId.NetFxSoftwareDevelopmentKit"
         git clone --depth 1 --branch "${{ env.IDASDK_GITHUB_V93_BRANCH }}" "${{ env.IDASDK_GITHUB }}" "${{ env.IDASDK_GITHUB_V93_FOLDER }}"
+        New-Item -ItemType Directory -Force -Path "${{ env.IDASDK_GITHUB_V93_FOLDER }}\src\plugins"
  
  
     - name: Windows, Build IDA 9.0 plugin
       if: matrix.os == 'windows-2022'
       shell: cmd
       run: |        
-        "C:\Program Files (x86)\Microsoft Visual Studio\2019\Enterprise\MSBuild\Current\Bin\MSBuild.exe" ^
+        "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\MSBuild.exe" ^
         labeless.sln /t:labeless_ida:Rebuild /p:Configuration=IDA9_x64 /p:Platform=x64 /v:m /property:QTDIR=c:\depz\qt5.6.0_msvc2015_x64_qt_namespace\qtbase /p:IDA_DIR=c:\depz\idasdk90sp1 /p:SDK_DIR=c:\depz\idasdk90sp1
 
     - name: Windows, Build IDA 9.2 plugin
@@ -419,7 +439,7 @@ jobs:
       # reuse IDA9_Qt6_x64 target but specify 9.3 sdk
       run: |        
         "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\MSBuild.exe" ^
-        labeless.sln /t:labeless_ida:Rebuild /p:Configuration=IDA9_Qt6_x64 /p:Platform=x64 /v:m /property:QTDIR=c:\depz\qt6.8.2_msvc2015_x64_qt_namespace\build6.8.2-x64 "/p:IDA_DIR=${{ env.IDASDK_GITHUB_V93_FOLDER }}\\srs" "/p:SDK_DIR=${{ env.IDASDK_GITHUB_V93_FOLDER }}\\src"
+        labeless.sln /t:labeless_ida:Rebuild /p:Configuration=IDA9_Qt6_x64 /p:Platform=x64 /v:m /property:QTDIR=c:\depz\qt6.8.2_msvc2015_x64_qt_namespace\build6.8.2-x64 "/p:IDA_DIR=${{ env.IDASDK_GITHUB_V93_FOLDER }}\src" "/p:SDK_DIR=${{ env.IDASDK_GITHUB_V93_FOLDER }}\src"
         ren ".\bin\labeless_ida_92_64.dll" "labeless_ida_93_64.dll"
         ren ".\bin\labeless_ida_92_64_.dll" "labeless_ida_92_64.dll"
 
@@ -429,7 +449,7 @@ jobs:
       shell: cmd
       run: |
         cd deploy
-        python.exe -m pip install wheel
+        python.exe -m pip install setuptools wheel
         python.exe setup.py bdist_wheel
 
     - name: Upload build artifacts
