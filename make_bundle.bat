@@ -86,7 +86,7 @@ set DEPLOY_OUT_DIR=%RELEASE_DIR%\deploy\
 set DEPLOY_SRC_DIR=%CURR_DIR%\deploy\
 mkdir "%DEPLOY_OUT_DIR%"
 xcopy /Y /F "%DEPLOY_SRC_DIR%\dist\labeless-%VERSION%-py2.py3-none-any.whl" "%DEPLOY_OUT_DIR%\"
-xcopy /Y /F "%DEPLOY_SRC_DIR%\protobuf-3.20.3-py2.py3-none-any.whl" "%DEPLOY_OUT_DIR%\"
+xcopy /Y /F "%DEPLOY_SRC_DIR%\protobuf-5.29.6-py3-none-any.whl" "%DEPLOY_OUT_DIR%\"
 xcopy /Y /F "%DEPLOY_SRC_DIR%\deploy_labeless_to_vm.py" "%DEPLOY_OUT_DIR%\"
 xcopy /Y /F "%DEPLOY_SRC_DIR%\deploy.conf" "%DEPLOY_OUT_DIR%\"
 xcopy /Y /F "%DEPLOY_SRC_DIR%\get-pip.py" "%DEPLOY_OUT_DIR%\"

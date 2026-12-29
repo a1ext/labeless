@@ -53,7 +53,7 @@ def _get_version():
 
 requirements = [
     'setuptools',
-    'protobuf==3.20.3'
+    'protobuf==5.29.6'
 ]
 
 

@@ -86,7 +86,7 @@ and re-build all needed plugins.
 * otherwise (if you don't have Internet there) Copy the release bundle or just a `deploy` folder to target machine, where you want to use a debugger backend and do:
 ```bat
 cd labeless_release_full_1.1.7.0\deploy
-c:\Python310\python.exe -m pip install .\protobuf-3.20.3-py2.py3-none-any.whl
+c:\Python310\python.exe -m pip install .\protobuf-5.29.6-py3-none-any.whl
 c:\Python310\python.exe -m pip install .\labeless-1.1.7.0-py2.py3-none-any.whl
 ```
 
@@ -144,7 +144,8 @@ If you want to access the debug backend from another computer, you should allow 
 ## Development
 
 * Set up Python 3.10 (x86/x86_64)
-* protobuf 3.20.3 (already shipped, but if you want to build for Linix or MacOS you need to compile it, see `./3rdparty/protobuf-3.20.3`)
+* protobuf 5.29.6 for the Python module (already shipped in `deploy`)
+* protobuf 3.20.3 for the C++ plugins (already shipped, but if you want to build for Linix or MacOS you need to compile it, see `./3rdparty/protobuf-3.20.3`)
 * Visual Studio 2015 + Qt 5.4.1 to build IDA's 6.9 and debug backend plugins. You should build Qt 5.4.1 from sources. Do the following steps to do that:
     * Download sources of Qt 5.4.1 from  [http://download.qt.io/official_releases/qt/5.4/5.4.1/single/](http://download.qt.io/official_releases/qt/5.4/5.4.1/single/qt-everywhere-opensource-src-5.4.1.7z)
     * Check [this article](http://doc.qt.io/qt-5/windows-requirements.html) out to set up Qt 5 requirements
