@@ -5,17 +5,14 @@ set VERSION_FILE_PATH=%CURR_DIR%\deploy\labeless\VERSION
 set /p VERSION= <"%VERSION_FILE_PATH%"
 set RELEASE_DIR=%CURR_DIR%\labeless_release_full_%VERSION%
 set BIN_DIR=%CURR_DIR%\bin
+set MISSING_REQUIRED=0
 
 mkdir %RELEASE_DIR%
 
 echo DeFixed...
 set DE_FIXED_OUT_DIR=%RELEASE_DIR%\DeFixed110\plugins\
 mkdir "%DE_FIXED_OUT_DIR%"
-xcopy /Y /F "%BIN_DIR%\labeless_olly_foff.dll" %DE_FIXED_OUT_DIR%
-if %ERRORLEVEL% neq 0 (
-	echo [Failed] Unable to bundle DeFixed
-	goto end
-)
+call :add "%BIN_DIR%\labeless_olly_foff.dll" "%DE_FIXED_OUT_DIR%"
 
 echo Olly 1.10...
 set OLLY1_OUT_DIR=%RELEASE_DIR%\OllyDbg110\
@@ -24,7 +21,7 @@ pushd "%OLLY1_SRC_DIR%"
 for /f "tokens=*" %%G IN ('git ls-files') do (
 	echo %%G | findstr /C:.gitignore > nul || echo F | xcopy /Y /F "%OLLY1_SRC_DIR%\%%G" "%OLLY1_OUT_DIR%\%%G"
 )
-xcopy /Y /F "%BIN_DIR%\labeless_olly.dll" "%OLLY1_OUT_DIR%\plugins\"
+call :add "%BIN_DIR%\labeless_olly.dll" "%OLLY1_OUT_DIR%plugins\"
 popd
 
 echo Olly 2.01...
@@ -34,7 +31,7 @@ pushd "%OLLY2_SRC_DIR%"
 for /f "tokens=*" %%G IN ('git ls-files') do (
 	echo %%G | findstr /C:.gitignore > nul || echo F | xcopy /Y /F "%OLLY2_SRC_DIR%\%%G" "%OLLY2_OUT_DIR%\%%G"
 )
-xcopy /Y /F "%BIN_DIR%\labeless_olly2.dll" "%OLLY2_OUT_DIR%\plugins\"
+call :add "%BIN_DIR%\labeless_olly2.dll" "%OLLY2_OUT_DIR%plugins\"
 popd
 
 echo x64dbg...
@@ -47,8 +44,8 @@ for /f "tokens=*" %%G in ('git ls-files') do (
 )
 popd
 
-xcopy /Y /F "%BIN_DIR%\labeless_x64dbg.dp32" "%X64DBG_OUT_DIR%\x32\plugins\"
-xcopy /Y /F "%BIN_DIR%\labeless_x64dbg.dp64" "%X64DBG_OUT_DIR%\x64\plugins\"
+call :add "%BIN_DIR%\labeless_x64dbg.dp32" "%X64DBG_OUT_DIR%x32\plugins\"
+call :add "%BIN_DIR%\labeless_x64dbg.dp64" "%X64DBG_OUT_DIR%x64\plugins\"
 
 ::echo IDA68...
 ::set IDA68_OUT_DIR=%RELEASE_DIR%\IDA68\plugins\
@@ -63,33 +60,26 @@ xcopy /Y /F "%BIN_DIR%\labeless_x64dbg.dp64" "%X64DBG_OUT_DIR%\x64\plugins\"
 ::if exist "%BIN_DIR%\labeless_ida_690.plx64" xcopy /Y /F "%BIN_DIR%\labeless_ida_690.plx64" "%IDA69X_OUT_DIR%"
 ::if exist "%BIN_DIR%\libprotobuf.so.9" xcopy /Y /F "%BIN_DIR%\libprotobuf.so.9" "%IDA69X_OUT_DIR%\..\"
 
-echo IDA7X...
-set IDA7X_OUT_DIR=%RELEASE_DIR%\IDA7X\plugins\
-xcopy /Y /F "%BIN_DIR%\labeless_ida_70.dll" "%IDA7X_OUT_DIR%"
-xcopy /Y /F "%BIN_DIR%\labeless_ida_70_64.dll" "%IDA7X_OUT_DIR%"
-
-echo IDA8X...
-set IDA8X_OUT_DIR=%RELEASE_DIR%\IDA8X\plugins\
-xcopy /Y /F "%BIN_DIR%\labeless_ida_83.dll" "%IDA8X_OUT_DIR%"
-xcopy /Y /F "%BIN_DIR%\labeless_ida_83_64.dll" "%IDA8X_OUT_DIR%"
-
+:: Linux and MacOS plugins are built by CI, put them from the CI artifacts to the `bin` directory
 echo IDA9X...
 set IDA9X_OUT_DIR=%RELEASE_DIR%\IDA9X\plugins\
-xcopy /Y /F "%BIN_DIR%\labeless_ida_90_64.dll" "%IDA9X_OUT_DIR%"
-
+for %%F in (labeless_ida_90_64 labeless_ida_92_64 labeless_ida_93_64) do (
+	call :add "%BIN_DIR%\%%F.dll" "%IDA9X_OUT_DIR%"
+	call :add "%BIN_DIR%\%%F.so" "%IDA9X_OUT_DIR%"
+	call :add "%BIN_DIR%\%%F.dylib" "%IDA9X_OUT_DIR%" "%%F_arm64.dylib"
+)
 
 echo README...
-xcopy /Y /F "%CURR_DIR%\README.md" "%RELEASE_DIR%\"
+call :add "%CURR_DIR%\README.MD" "%RELEASE_DIR%\"
 
 echo Python package...
 set DEPLOY_OUT_DIR=%RELEASE_DIR%\deploy\
 set DEPLOY_SRC_DIR=%CURR_DIR%\deploy\
-mkdir "%DEPLOY_OUT_DIR%"
-xcopy /Y /F "%DEPLOY_SRC_DIR%\dist\labeless-%VERSION%-py2.py3-none-any.whl" "%DEPLOY_OUT_DIR%\"
-xcopy /Y /F "%DEPLOY_SRC_DIR%\protobuf-5.29.6-py3-none-any.whl" "%DEPLOY_OUT_DIR%\"
-xcopy /Y /F "%DEPLOY_SRC_DIR%\deploy_labeless_to_vm.py" "%DEPLOY_OUT_DIR%\"
-xcopy /Y /F "%DEPLOY_SRC_DIR%\deploy.conf" "%DEPLOY_OUT_DIR%\"
-xcopy /Y /F "%DEPLOY_SRC_DIR%\get-pip.py" "%DEPLOY_OUT_DIR%\"
+call :add "%DEPLOY_SRC_DIR%dist\labeless-%VERSION%-py3-none-any.whl" "%DEPLOY_OUT_DIR%"
+call :add "%DEPLOY_SRC_DIR%protobuf-5.29.6-py3-none-any.whl" "%DEPLOY_OUT_DIR%"
+call :add "%DEPLOY_SRC_DIR%deploy_labeless_to_vm.py" "%DEPLOY_OUT_DIR%"
+call :add "%DEPLOY_SRC_DIR%deploy.conf" "%DEPLOY_OUT_DIR%"
+call :add "%DEPLOY_SRC_DIR%get-pip.py" "%DEPLOY_OUT_DIR%"
 
 echo docs...
 set DOCS_OUT_DIR=%RELEASE_DIR%\docs\
@@ -100,4 +90,25 @@ for /f "tokens=*" %%G in ('git ls-files --exclude-standard') do (
 )
 popd
 
-:end
+if %MISSING_REQUIRED% neq 0 (
+	echo [Failed] The bundle is incomplete, %MISSING_REQUIRED% required file^(s^) missing, see above
+	exit /b 1
+)
+echo [OK] %RELEASE_DIR%
+exit /b 0
+
+
+:: call :add "source file" "destination dir\" ["new name"]
+:add
+if not exist "%~1" (
+	echo [Missing] %~1
+	set /a MISSING_REQUIRED+=1
+	goto :eof
+)
+if not exist "%~2" mkdir "%~2"
+if "%~3"=="" (copy /B /Y "%~1" "%~2" > nul) else (copy /B /Y "%~1" "%~2%~3" > nul)
+if errorlevel 1 (
+	echo [Failed] Unable to copy %~1
+	set /a MISSING_REQUIRED+=1
+)
+goto :eof

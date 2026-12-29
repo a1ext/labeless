@@ -85,9 +85,9 @@ and re-build all needed plugins.
 * do `pip install -U labeless` and that's it (if your machine has Internet). Pay attention, to the python you are invoking, to install it to proper location.
 * otherwise (if you don't have Internet there) Copy the release bundle or just a `deploy` folder to target machine, where you want to use a debugger backend and do:
 ```bat
-cd labeless_release_full_1.1.7.0\deploy
+cd labeless_release_full_1.1.8.0\deploy
 c:\Python310\python.exe -m pip install .\protobuf-5.29.6-py3-none-any.whl
-c:\Python310\python.exe -m pip install .\labeless-1.1.7.0-py2.py3-none-any.whl
+c:\Python310\python.exe -m pip install .\labeless-1.1.8.0-py3-none-any.whl
 ```
 
 **Note**: If you have already used Labeless before and you want to update it, don't forget to reinstall python module each time you have new release
