@@ -57,7 +57,8 @@ jobs:
           echo "::error::Exactly one labeless wheel is expected, got: ${WHEELS[*]}"
           exit 1
         fi
-        unzip -p "${WHEELS[0]}" '*.dist-info/METADATA' > METADATA
+        # the wheel is built on Windows, METADATA has CRLF line endings
+        unzip -p "${WHEELS[0]}" '*.dist-info/METADATA' | tr -d '\r' > METADATA
         grep -qx "Name: labeless" METADATA
         grep -qx "Version: $VERSION" METADATA
         sha256sum "${WHEELS[0]}"
