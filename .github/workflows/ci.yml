@@ -28,10 +28,10 @@ jobs:
       # let every OS finish, a failure on one of them shouldn't hide the state of others
       fail-fast: false
       matrix:
-        # macos-14 - Apple Silicon ARM64, macOS Sonoma, ARM64 only.
+        # macos-15 - Apple Silicon ARM64, macOS Sequoia (macos-14 is not supported by GitHub anymore).
         # macos-13: Supports both ARM64 and x86_64.
         # os: [ubuntu-20.04, windows-2022, macos-14]
-        os: [ubuntu-22.04, windows-2022, macos-14]
+        os: [ubuntu-22.04, windows-2022, macos-15]
         include:
           #- os: ubuntu-20.04
           #  build_cmd: make
@@ -236,7 +236,7 @@ jobs:
         cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo \
           "-DCMAKE_INSTALL_PREFIX=${{ env.PROTOBUF_PREFIX }}" \
           -DCMAKE_POSITION_INDEPENDENT_CODE=ON -Dprotobuf_BUILD_TESTS=OFF -Dprotobuf_INSTALL=ON \
-          -Dprotobuf_BUILD_SHARED_LIBS=OFF ../cmake
+          -Dprotobuf_BUILD_SHARED_LIBS=OFF -DCMAKE_POLICY_VERSION_MINIMUM=3.5 ../cmake
         make -j$(nproc)
         make install
 
